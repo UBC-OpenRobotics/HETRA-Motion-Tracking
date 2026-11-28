@@ -8,6 +8,7 @@ import numpy as np
 ROOT = Path(__file__).parent
 INTRINSICS_DIR = ROOT / "intrinsics" / "realsense_d435"
 
+# Given width and height, load the intrinsics
 def load_intrinsics(width, height):
     path = INTRINSICS_DIR / f"{width}x{height}.json"
     data = json.loads(path.read_text())
@@ -15,6 +16,7 @@ def load_intrinsics(width, height):
     dist = np.array(data["dist_coeffs"], dtype=np.float64)
     return K, dist, (data["width"], data["height"])
 
+# Find each video for every case step by step
 def find_cases():
     for desc_path in sorted(ROOT.glob("single_marker/*/description.json")):
         desc = json.loads(desc_path.read_text())
