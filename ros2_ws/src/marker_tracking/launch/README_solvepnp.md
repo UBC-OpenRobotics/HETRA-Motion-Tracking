@@ -246,20 +246,17 @@ row-major 4x4 transform that maps marker coordinates into the shared world
 frame. Set the translation in metres and use the marker axes described above.
 PyYAML is required for this node (`sudo apt install python3-yaml` on Ubuntu).
 
-To start the detector, solvePnP publisher, and tracker together, start your
-[USB webcam driver](README_usb_cam.md#run) or [RealSense driver](README.md#run)
-first. Then run the launch file from the repository root in a sourced ROS 2
-terminal:
+To start the camera driver, detector, solvePnP publisher, and tracker together,
+edit [tracking.yaml](tracking.yaml) and run the launch file from this directory
+in a sourced ROS 2 terminal:
 
 ```bash
-ros2 launch ./ros2_ws/src/marker_tracking/launch/fiducial_tracking.launch.py camera:=usb \
-  calib_file:=/absolute/path/to/calib.json config_file:=/absolute/path/to/config.yaml \
-  marker_size_m:=0.05
+ros2 launch ./fiducial_tracking.launch.py
 ```
 
-Use `camera:=realsense` with the RealSense color calibration for that camera.
-Set `image_topic` for a custom USB topic or `camera_prefix` for a custom
-RealSense prefix. The launch publishes estimates on `/aruco/world_transforms`.
+Set `start_driver: false` in the settings if your camera driver is already
+running. See the [launch instructions](README.md#launch-the-tracking-pipeline)
+for camera settings and overrides. Estimates publish on `/aruco/world_transforms`.
 
 To start just the tracker with solvePnP already running, run from the launch directory:
 

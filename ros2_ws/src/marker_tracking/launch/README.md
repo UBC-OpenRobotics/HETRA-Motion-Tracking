@@ -6,27 +6,28 @@ to estimate the camera's pose relative to the world frame.
 
 ## Launch the tracking pipeline
 
-1. Start the [USB webcam driver](README_usb_cam.md#run) or the
-   [RealSense driver](#run). RealSense needs color images and matching metadata.
+1. Install and source the selected camera driver. For a USB webcam on Humble,
+   install `ros-humble-usb-cam`. The launch starts the driver automatically.
 2. Prepare a [calibration JSON](calib.example.json) for the camera stream and a
    [marker-map YAML](config.example.yaml) with your fixed marker IDs and their
    measured `T_world_marker` transforms. The files linked here contain example
    values. The tracker also requires PyYAML (`python3-yaml` on Ubuntu).
-3. From the repository root in a sourced ROS 2 Humble terminal, run:
+3. Edit [tracking.yaml](tracking.yaml) to select the camera and set the file
+   paths and measured marker side length. From this launch directory, run:
 
    ```bash
-   ros2 launch ./ros2_ws/src/marker_tracking/launch/fiducial_tracking.launch.py camera:=usb \
-     calib_file:=/path/to/calib.json config_file:=/path/to/config.yaml \
-     marker_size_m:=0.05
+   ros2 launch ./fiducial_tracking.launch.py
    ```
 
 If you built and sourced the `marker_tracking` package, you can also use
-`ros2 launch marker_tracking fiducial_tracking.launch.py` with the same arguments.
+`ros2 launch marker_tracking fiducial_tracking.launch.py`.
 
-Use `camera:=realsense` and the color stream calibration for RealSense. Set
-`marker_size_m` to the measured marker side length in metres. If your driver
-uses a custom topic, pass `image_topic:=/your/image_raw` for USB or
-`camera_prefix:=/your/camera` for RealSense.
+Set `camera: usb` and adjust `video_device` and `image_topic` for a webcam.
+For RealSense, use the color calibration and set `camera_prefix` to the
+driver's namespace and camera name. Set `start_driver: false` if the driver
+is already running. To use a separate settings file, pass
+`settings_file:=/path/to/tracking.yaml`. Relative paths in that YAML resolve
+from the YAML's directory. Command-line arguments override YAML values.
 
 Check the result with `ros2 topic echo /aruco/world_transforms`. The topic
 contains one timestamped `T_camera_world` estimate per visible mapped marker.

@@ -1,23 +1,48 @@
-"""Launch detection, solvePnP, and world tracking for a running camera driver."""
+"""Launch a camera driver and the fiducial tracking pipeline."""
 
 import math
 from pathlib import Path
 import sys
 
+import yaml
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
+from launch.actions import OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULTS = {
+    'camera': 'realsense',
+    'calib_file': './calib.example.json',
+    'config_file': './config.example.yaml',
+    'marker_size_m': 0.05,
+    'start_driver': True,
+    'camera_prefix': '/camera/camera',
+    'camera_serial_no': '',
+    'image_topic': '/image_raw',
+    'video_device': '/dev/video0',
+}
 
 
 def start_pipeline(context):
     def argument(name):
         return LaunchConfiguration(name).perform(context)
 
+    settings_path = Path(argument('settings_file')).expanduser().resolve()
+    with settings_path.open(encoding='utf-8') as settings_file:
+        settings = yaml.safe_load(settings_file)
+    if not isinstance(settings, dict) or settings.keys() - DEFAULTS.keys():
+        raise ValueError(f'{settings_path} must contain only the supported launch settings')
+
+    def setting(name):
+        return argument(name) or settings.get(name, DEFAULTS[name])
+
     def config_path(name):
-        path = Path(argument(name)).expanduser().resolve()
+        base_dir = Path.cwd() if argument(name) else settings_path.parent
+        path = (base_dir / Path(setting(name)).expanduser()).resolve()
         if not path.is_file():
             raise FileNotFoundError(f'{name} does not point to a file: {path}')
         return str(path)
@@ -30,18 +55,44 @@ def start_pipeline(context):
 
     calibration = config_path('calib_file')
     marker_map = config_path('config_file')
-    marker_size = float(argument('marker_size_m'))
+    marker_size = float(setting('marker_size_m'))
     if not math.isfinite(marker_size) or marker_size <= 0:
         raise ValueError('marker_size_m must be finite and positive')
-    if argument('camera') == 'usb':
-        detector = run_script(
-            'aruco_usb_webcam_publisher.py', image_topic=argument('image_topic'))
-    else:
-        detector = run_script(
-            'aruco_ros_publisher.py', camera_prefix=argument('camera_prefix'),
-            subscribe_depth='false')
+    camera = setting('camera')
+    if camera not in ('usb', 'realsense'):
+        raise ValueError('camera must be usb or realsense')
+    start_driver = str(setting('start_driver')).lower()
+    if start_driver not in ('true', 'false'):
+        raise ValueError('start_driver must be true or false')
 
-    return [
+    actions = []
+    if camera == 'usb':
+        image_topic = setting('image_topic')
+        if start_driver == 'true':
+            actions.append(Node(
+                package='usb_cam', executable='usb_cam_node_exe', output='screen',
+                parameters=[{'video_device': setting('video_device')}],
+                remappings=[('image_raw', image_topic)],
+            ))
+        detector = run_script('aruco_usb_webcam_publisher.py', image_topic=image_topic)
+    else:
+        prefix = setting('camera_prefix').rstrip('/')
+        namespace, _, camera_name = prefix.rpartition('/')
+        if not prefix.startswith('/') or not camera_name:
+            raise ValueError('camera_prefix must be an absolute topic prefix, e.g. /camera/camera')
+        if start_driver == 'true':
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(str(SCRIPT_DIR / 'realsense_camera.launch.py')),
+                launch_arguments={
+                    'camera_namespace': namespace or '/',
+                    'camera_name': camera_name,
+                    'camera_serial_no': str(setting('camera_serial_no')),
+                }.items(),
+            ))
+        detector = run_script(
+            'aruco_ros_publisher.py', camera_prefix=prefix, subscribe_depth='false')
+
+    return actions + [
         detector,
         run_script('solvepnp_publisher.py', calib_file=calibration, marker_size_m=marker_size),
         run_script('fiducial_tracking_publisher.py', config_file=marker_map),
@@ -50,15 +101,9 @@ def start_pipeline(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('camera', choices=['usb', 'realsense'],
-                              description='Camera driver already publishing frames'),
-        DeclareLaunchArgument('calib_file', description='Camera calibration JSON'),
-        DeclareLaunchArgument('config_file', description='Fixed marker map YAML'),
-        DeclareLaunchArgument('marker_size_m', default_value='0.05',
-                              description='Measured marker side length in metres'),
-        DeclareLaunchArgument('image_topic', default_value='/image_raw',
-                              description='USB webcam image topic'),
-        DeclareLaunchArgument('camera_prefix', default_value='/camera/camera',
-                              description='RealSense camera topic prefix'),
+        DeclareLaunchArgument('settings_file', default_value=str(SCRIPT_DIR / 'tracking.yaml'),
+                              description='YAML file with tracking launch settings'),
+        *(DeclareLaunchArgument(name, default_value='', description=f'Override {name} from YAML')
+          for name in DEFAULTS),
         OpaqueFunction(function=start_pipeline),
     ])
