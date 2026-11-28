@@ -1,4 +1,36 @@
-# ROS 2 RealSense ArUco detector
+# ROS 2 ArUco fiducial tracking
+
+This pipeline detects ArUco markers from a USB webcam or RealSense camera,
+estimates each marker's pose with solvePnP, and uses a map of fixed markers
+to estimate the camera's pose relative to the world frame.
+
+## Launch the tracking pipeline
+
+1. Start the [USB webcam driver](README_usb_cam.md#run) or the
+   [RealSense driver](#run). RealSense needs color images and matching metadata.
+2. Prepare a [calibration JSON](calib.example.json) for the camera stream and a
+   [marker-map YAML](config.example.yaml) with your fixed marker IDs and their
+   measured `T_world_marker` transforms. The files linked here contain example
+   values. The tracker also requires PyYAML (`python3-yaml` on Ubuntu).
+3. From the repository root in a sourced ROS 2 Humble terminal, run:
+
+   ```bash
+   ros2 launch ./aruco_ros2/fiducial_tracking.launch.py camera:=usb \
+     calib_file:=/path/to/calib.json config_file:=/path/to/config.yaml \
+     marker_size_m:=0.05
+   ```
+
+Use `camera:=realsense` and the color stream calibration for RealSense. Set
+`marker_size_m` to the measured marker side length in metres. If your driver
+uses a custom topic, pass `image_topic:=/your/image_raw` for USB or
+`camera_prefix:=/your/camera` for RealSense.
+
+Check the result with `ros2 topic echo /aruco/world_transforms`. The topic
+contains one timestamped `T_camera_world` estimate per visible mapped marker.
+Each matrix maps world points into the camera optical frame. See the
+[solvePnP and tracking guide](README_solvepnp.md) for the message format.
+
+## RealSense detector setup
 
 This project receives color images and frame metadata from a RealSense D435 in ROS 2 Humble, detects ArUco markers, and publishes the image timestamp, marker IDs, and four pixel-space corners for every detection.
 
