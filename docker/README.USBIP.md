@@ -12,7 +12,8 @@ To connect the camera, we need the **USB/IP server** that shares the camera over
    winget install --interactive --exact dorssel.usbipd-win
    ```
    If you don't have `winget`, use the `.msi` from the [usbipd-win releases page](https://github.com/dorssel/usbipd-win/releases). Reopen PowerShell afterwards.
-2. **Find the camera's BUSID:**
+2. Connect the RealSense camera to your laptop using USB 3.2 cable.
+3. **Find the camera's BUSID:**
    ```powershell
    usbipd list
    ```
@@ -22,7 +23,7 @@ To connect the camera, we need the **USB/IP server** that shares the camera over
    2-3    8086:0b3a  Intel(R) RealSense(TM) Depth Camera 435i Depth, Intel(R) ...  Not shared
    ```
    Write down the BUSID (`2-3` here). Intel devices have VID `8086`. The BUSID changes if you use a different USB port.
-3. **Share the camera**. In the example below, the BUSID is 2-3. In PowerShell as Administrator:
+4. **Share the camera**. In the example below, the BUSID is 2-3. In PowerShell as Administrator:
    ```powershell
    usbipd bind --busid 2-3
    ```
