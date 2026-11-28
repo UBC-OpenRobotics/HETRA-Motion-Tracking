@@ -1,0 +1,10 @@
+{
+  "marker_id": 0,
+  "marker_length_m": 0.145,
+  "z_from_front_glass_m": 0.199,
+  "optical_center_offset_m": 0.004,
+  "tolerance_m": 0.01,
+  "rotation_about_camera_z_deg": 0,
+  "angle_tolerance_deg": 5,
+  "note": "upright, facing the camera; marker ~0.8 cm right of centre"
+}

@@ -1,0 +1,10 @@
+{
+  "marker_id": 0,
+  "marker_length_m": 0.145,
+  "z_from_front_glass_m": 0.199,
+  "optical_center_offset_m": 0.004,
+  "tolerance_m": 0.01,
+  "rotation_about_camera_z_deg": -90,
+  "angle_tolerance_deg": 5,
+  "note": "rotated 90 deg counter-clockwise as seen in the video (camera y points down, so -90)"
+}
