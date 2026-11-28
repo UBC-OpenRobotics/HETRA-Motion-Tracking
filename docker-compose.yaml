@@ -22,6 +22,7 @@ services:
       # Only src/ comes from your machine. build/install/log live in Docker volumes,
       # which keeps colcon fast on Windows/macOS and keeps your repo clean.
       - ./ros2_ws/src:/home/ros/ros2_ws/src
+      - ./ros2_ws/autotest:/home/ros/ros2_ws/autotest:ro
       - ros_build:/home/ros/ros2_ws/build
       - ros_install:/home/ros/ros2_ws/install
       - ros_log:/home/ros/ros2_ws/log
