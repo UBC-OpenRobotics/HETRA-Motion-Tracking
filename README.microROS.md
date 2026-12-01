@@ -86,9 +86,8 @@ We can't just flash an ESP32 with a regular C++ node script, because an ESP32 do
 
 4. Try launching the launch file from task 3, and test the IMU subscriber node again by sending a fake IMU data like in task 2. Make sure the node is called properly and is doing what you intend it to do.
 
-5. Configure USBIP so Docker can see the ESP32 connection....good luck. refer to this read me #TODO
 
-6. Modify the firmware code to make it a micro-ROS client that publishes IMU data at /imu/data topic
+5. Modify the firmware to make it a micro-ROS client that publishes IMU data at /imu/data topic instead of printing it.
 
     Add these fields in platformio.ini :
     ```bash
@@ -97,4 +96,10 @@ We can't just flash an ESP32 with a regular C++ node script, because an ESP32 do
     lib_deps = https://github.com/micro-ROS/micro_ros_platformio # library dependency
     ```
 
-    Refer to [micro-ROS documentation](https://github.com/micro-ROS/micro_ros_platformio) and [examples](https://github.com/micro-ROS/micro_ros_platformio#examples) for reference.
+    Refer to [micro-ROS documentation](https://github.com/micro-ROS/micro_ros_platformio) and [firmware examples](https://github.com/micro-ROS/micro_ros_platformio#examples) for reference.
+
+6. Make sure you flash the ESP32 with the updated firmware before Task 7.
+
+7. Configure USB/IP so Docker can see the ESP32 connection....good luck, hopefully it's not as bad as connecting the camera. Refer to [this guide](docker/README.USBIP.md).
+
+8. Test everything all together and document.

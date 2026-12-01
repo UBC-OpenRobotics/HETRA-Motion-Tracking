@@ -30,6 +30,7 @@ services:
     # Camera nodes (/dev/video*) are root:video with mode 660, so 'ros' needs the video group.
     group_add:
       - video
+      - dialout
     depends_on:
       - novnc
     networks:
