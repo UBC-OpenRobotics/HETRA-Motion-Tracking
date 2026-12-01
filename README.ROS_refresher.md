@@ -2,7 +2,7 @@
 
 This markdown summarizes the ROS2 workshop the leads gave. Check out the [full slides](https://docs.google.com/presentation/d/1Pvd3_3ERxqLjC3g2Sj_btkzDb2jGymXr_zjMt3YL_xk/edit?slide=id.h5729570bf4990784_30_148#slide=id.h5729570bf4990784_30_148) for more in depth explanation.
 
-## Understanding the Tree Structure
+## Project Structure
 Here's how our repository tree should look like:
 
 ```bash
@@ -19,6 +19,7 @@ HETRA-Motion-Tracking/
         build/ install/ log/    # colcon/build output, should be gitignored
 ```
 
+## Package Structure
 I have merged the changes in main to this branch. Currently, we only have the marker-tracking package. To understand the main components of a ROS2 package, checkout the marker-tracking package tree:
 ```bash
 ros2_ws/src/marker_tracking/    # the camera stream package: ament_python (in python)
@@ -47,11 +48,13 @@ ros2_ws/src/marker_tracking/    # the camera stream package: ament_python (in py
 ## Creating a package
 You don't have to make the folders yourselves. We can create a standard ROS2 package tree with either of these commands:
 ```bash
+cd ~/ros2_ws/src   # packages must be created inside src/
 ros2 pkg create <package_name> --build-type ament_python --dependencies rclpy # for python packages (uses rclpy client library)
 
 # OR
 
-ros2 pkg create <package_name> --build-type ament_cmake --dependencies rclcpp # for c++ packages (uses rclcpp client library)
+cd ~/ros2_ws/src
+ros2 pkg create <package_name> --build-type ament_cmake --dependencies rclcpp # for C++ packages (uses rclcpp client library)
 ```
 
 ## Building a package
