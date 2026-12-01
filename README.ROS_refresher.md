@@ -20,7 +20,7 @@ HETRA-Motion-Tracking/
 ```
 
 ## Package Structure
-I have merged the changes in main to this branch. Currently, we only have the marker-tracking package. To understand the main components of a ROS2 package, checkout the marker-tracking package tree:
+Currently, we only have the marker-tracking package. To understand the main components of a ROS2 package, checkout the marker-tracking package tree:
 ```bash
 ros2_ws/src/marker_tracking/    # the camera stream package: ament_python (in python)
     config/
