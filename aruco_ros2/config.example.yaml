@@ -1,0 +1,15 @@
+# Replace these example poses with the fixed marker poses in your world frame.
+# Each T_world_marker maps marker-frame points into world coordinates, in metres.
+markers:
+  1:
+    T_world_marker:
+      - [1, 0, 0, 0]
+      - [0, 1, 0, 0]
+      - [0, 0, 1, 0]
+      - [0, 0, 0, 1]
+  23:
+    T_world_marker:
+      - [0, -1, 0, 0.20]
+      - [1,  0, 0, 0.10]
+      - [0,  0, 1, 0]
+      - [0,  0, 0, 1]
