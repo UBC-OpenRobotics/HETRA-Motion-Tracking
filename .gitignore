@@ -4,3 +4,7 @@
 build/
 install/
 log/
+
+# Local macOS serial development
+/docker-compose.override.yaml
+/docker/imu_serial_bridge.py

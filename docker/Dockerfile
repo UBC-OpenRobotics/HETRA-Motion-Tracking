@@ -67,8 +67,6 @@ RUN if id -u ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
 RUN mkdir -p ${WS}/src ${WS}/build ${WS}/install ${WS}/log \
     && chown -R ${USER_UID}:${USER_GID} /home/ros
 
-RUN apt-get update && apt-get install -y --no-install-recommends socat \
-    && rm -rf /var/lib/apt/lists/*
 COPY --from=micro_ros_agent /uros_ws/install /uros_ws/install
 
 # Entrypoint sources ROS + the workspace so one-off commands

@@ -40,20 +40,6 @@ The ESP32 publishes `sensor_msgs/msg/Imu` on `/imu/data` at approximately 10 Hz.
    docker compose exec -T ros /entrypoint.sh colcon build --packages-select imu_processing
    ```
 
-### macOS with Docker Desktop
-
-Run the bridge from the repository root. Use `pio device list` to find the board's `/dev/cu.*` port. The bridge uses pySerial, which comes with PlatformIO Core.
-
-```sh
-"$HOME/.platformio/penv/bin/python" docker/imu_serial_bridge.py /dev/cu.usbserial-0001
-```
-
-Leave the bridge running. In a second terminal, launch the Agent and subscriber against the virtual serial device.
-
-```sh
-docker compose exec ros /entrypoint.sh ros2 launch imu_processing wrist_imu.launch.py serial_device:=/tmp/hetra-imu
-```
-
 ### Linux and Windows
 
 Use the serial device visible inside the container. For Windows USB forwarding, see the [USB/IP guide](docker/README.USBIP.md#check-and-run-the-esp32).
@@ -71,4 +57,4 @@ docker compose exec ros /entrypoint.sh ros2 topic echo --once --qos-reliability 
 docker compose exec ros /entrypoint.sh ros2 topic hz /imu/data
 ```
 
-Stop the launch and the macOS bridge before flashing again.
+Stop the launch before flashing again.
