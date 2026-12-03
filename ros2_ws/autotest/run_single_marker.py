@@ -55,7 +55,7 @@ def run_video(video, K, dist, desc):
         if corners is None:
             continue
         detected_frames += 1
-        estimated_matrix = solve_marker(corners, K, dist, desc["markers_length_m"])
+        estimated_matrix = solve_marker(corners, K, dist, desc["marker_length_m"])
         if estimated_matrix is None:
             continue
         
@@ -63,7 +63,7 @@ def run_video(video, K, dist, desc):
         angle_values.append(np.degrees(np.arctan2(estimated_matrix[1, 0],
                                                   estimated_matrix[0, 0])))
     video_capture.release()
-    return total_frames, z_values, angle_values
+    return total_frames, detected_frames, z_values, angle_values
 
 def angle_difference_deg(a, b):
     """a - b, wrapped into [-180, 180) so that 179 and -179 are 2 degrees apart."""
