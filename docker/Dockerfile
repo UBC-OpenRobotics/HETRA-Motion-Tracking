@@ -7,6 +7,7 @@
 # packages in the "project packages" block exist for that distro).
 
 ARG ROS_DISTRO=humble
+FROM microros/micro-ros-agent:${ROS_DISTRO} AS micro_ros_agent
 FROM ros:${ROS_DISTRO}-ros-base
 
 ARG ROS_DISTRO
@@ -66,6 +67,10 @@ RUN if id -u ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
 RUN mkdir -p ${WS}/src ${WS}/build ${WS}/install ${WS}/log \
     && chown -R ${USER_UID}:${USER_GID} /home/ros
 
+RUN apt-get update && apt-get install -y --no-install-recommends socat \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=micro_ros_agent /uros_ws/install /uros_ws/install
+
 # Entrypoint sources ROS + the workspace so one-off commands
 # (e.g. `docker compose run ros ros2 topic list`) also work.
 # The sed strips Windows line endings in case git converted them on checkout.
@@ -77,6 +82,7 @@ WORKDIR ${WS}
 
 # Interactive shells (docker compose exec ros bash) get the same environment.
 RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> /home/ros/.bashrc \
+    && echo "source /uros_ws/install/local_setup.bash" >> /home/ros/.bashrc \
     && echo "[ -f ${WS}/install/setup.bash ] && source ${WS}/install/setup.bash" >> /home/ros/.bashrc \
     && echo "[ -f /usr/share/colcon_argcomplete/hook/colcon-argcomplete.bash ] && source /usr/share/colcon_argcomplete/hook/colcon-argcomplete.bash" >> /home/ros/.bashrc
 

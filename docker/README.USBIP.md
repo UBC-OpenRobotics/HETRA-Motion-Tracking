@@ -130,19 +130,19 @@ The ESP32 should already be flashed with the micro-ROS firmware (`firmware/wrist
 
     You should see `/dev/ttyUSB0` (CP210x / CH340 boards) or `/dev/ttyACM0` (native USB boards). Use whichever one appears in the next step. The line should also show the group `dialout`.
 
-3. Start the micro-ROS agent. You can use a launch file or call it directly in the terminal. The baud rate (`-b`) **must match** `UROS_BAUD` in the firmware:
+3. Start the micro-ROS Agent at the firmware's serial rate of 115200 baud.
 
     ```bash
-    ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyUSB0 -b 921600 -v4
+    ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyUSB0 -b 115200 -v4
     ```
 
-    Within a few seconds you should see the agent log a new session and a publisher being created. If nothing happens, press the ESP32's **EN/RST** button to restart it. On the board, the LED turns on once it's connected.
+    Within a few seconds you should see the Agent log a new session and a publisher. If nothing happens, press the ESP32's **EN/RST** button to restart it.
 
 4. In a second container terminal, check that IMU data is arriving:
 
     ```bash
     ros2 topic list               # should include /imu/data
-    ros2 topic hz /imu/data       # should be ~100 Hz
+    ros2 topic hz /imu/data       # should be ~10 Hz
     ros2 topic echo /imu/data --qos-reliability best_effort
     ```
 
