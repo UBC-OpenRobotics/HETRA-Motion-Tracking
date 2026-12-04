@@ -34,7 +34,7 @@ class ArucoPublisher(CameraSubscriber):
 
         # ArUco detector (compatible with old and new OpenCV)
         self.dictionary = cv2.aruco.getPredefinedDictionary(
-            cv2.aruco.DICT_6X6_250
+            cv2.aruco.DICT_6X6_1000
         )
 
         if hasattr(cv2.aruco, 'DetectorParameters'):

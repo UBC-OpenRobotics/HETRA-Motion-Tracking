@@ -30,6 +30,7 @@ setup(
     entry_points={
         'console_scripts': [
             'aruco_publisher = marker_tracking.realsense.aruco_ros_publisher:main',
+            'aruco_distance_calculator = marker_tracking.realsense.aruco_distance_calculator:main',
         ],
     },
 )

@@ -2,7 +2,7 @@ camera: realsense  # Use usb for a USB webcam.
 start_driver: true
 calib_file: ./calib.example.json
 config_file: ./config.example.yaml
-marker_size_m: 0.05
+marker_size_m: 0.108
 
 # RealSense settings
 camera_prefix: /camera/camera
