@@ -2,7 +2,7 @@
 """Validate two fixed ArUco markers in a video using the ROS 2 SolvePnP node.
 
 From the repository root in a sourced ROS 2 environment, run:
-    python3 Validation/TrackingValidation.py footage.mp4 --calib-file calib.json \
+    python3 Validation/TrackingValidation.py --calib-file calib.json \
         --marker-ids 17 23 --marker-size-m 0.05
 
 Use intrinsics for the decoded video and the black-square side length shared by
@@ -12,7 +12,7 @@ That RMS uses rotation matrix entries and translations in metres. Integration
 uses video timestamps with an FPS fallback, and skips intervals that touch a
 frame missing either pose.
 
-The JSON report is also saved to the output_file specified in configs.yaml.
+The video_file and output_file paths are specified in configs.yaml.
 Use --config to select another YAML file. Reading the config requires PyYAML.
 """
 
@@ -209,24 +209,29 @@ def run_validation(args, video, detect):
             rclpy.shutdown()
 
 
-def load_output_path(config_path):
+def load_config(config_path):
     import yaml
 
-    config_path = config_path.expanduser().resolve()
     try:
         config = yaml.safe_load(config_path.read_text(encoding='utf-8'))
     except yaml.YAMLError as exc:
         raise ValueError(f'Invalid YAML in {config_path}: {exc}') from exc
 
-    output_file = config.get('output_file') if isinstance(config, dict) else None
-    if not isinstance(output_file, str) or not output_file.strip():
-        raise ValueError(f'{config_path} must specify output_file as a nonempty path')
-    return (config_path.parent / Path(output_file).expanduser()).resolve()
+    if not isinstance(config, dict):
+        raise ValueError(f'{config_path} must contain a YAML mapping')
+    return config
+
+
+def config_file_path(config, config_path, key):
+    value = config.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f'{config_path} must specify {key} as a nonempty path')
+    return (config_path.parent / Path(value).expanduser()).resolve()
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('video', type=Path, help='recorded camera video')
+    parser.add_argument('video', type=Path, nargs='?', help='override the configured video_file')
     parser.add_argument('--calib-file', type=Path, required=True, help='SolvePnP calibration JSON')
     parser.add_argument('--marker-ids', type=int, nargs=2, required=True, metavar=('ID1', 'ID2'))
     parser.add_argument('--marker-size-m', type=float, required=True, help='black-square side in metres')
@@ -234,23 +239,30 @@ def main(argv=None):
     parser.add_argument('--max-reprojection-error-px', type=float, default=3.0)
     parser.add_argument(
         '--config', type=Path, default=Path(__file__).with_name('configs.yaml'),
-        help='YAML with the output_file path (default: configs.yaml beside this script)',
+        help='YAML with video_file and output_file paths (default: configs.yaml beside this script)',
     )
     args = parser.parse_args(argv)
     if args.marker_ids[0] == args.marker_ids[1]:
         parser.error('marker IDs must be distinct')
-    for path in (args.video, args.calib_file):
-        if not path.is_file():
-            parser.error(f'File does not exist: {path}')
+    if not args.calib_file.is_file():
+        parser.error(f'File does not exist: {args.calib_file}')
 
     video = cv2.VideoCapture()
     try:
-        output_path = load_output_path(args.config)
-        if output_path in (args.video.resolve(), args.calib_file.resolve(),
-                           args.config.expanduser().resolve()):
+        config_path = args.config.expanduser().resolve()
+        config = load_config(config_path)
+        video_path = args.video
+        if video_path is None:
+            video_path = config_file_path(config, config_path, 'video_file')
+        else:
+            video_path = video_path.expanduser().resolve()
+        output_path = config_file_path(config, config_path, 'output_file')
+        if not video_path.is_file():
+            raise ValueError(f'Video file does not exist: {video_path}')
+        if output_path in (video_path, args.calib_file.resolve(), config_path):
             raise ValueError('output_file must differ from the input video, calibration and config')
-        if not video.open(str(args.video)):
-            raise ValueError(f'Could not open video {args.video}')
+        if not video.open(str(video_path)):
+            raise ValueError(f'Could not open video {video_path}')
         if not hasattr(cv2, 'aruco'):
             raise ValueError('OpenCV with the ArUco module is required')
         detect = make_detector(args.dictionary, args.marker_ids)

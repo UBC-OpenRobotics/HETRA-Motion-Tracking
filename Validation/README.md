@@ -17,10 +17,11 @@ marker IDs, their shared black-square side length in metres, and a SolvePnP
 calibration JSON matching the decoded video. See the
 [calibration format](../aruco_ros2/README_solvepnp.md#calibjson-format).
 
-From the repository root:
+Set video_file in [configs.yaml](configs.yaml) to your recording. Then run
+from the repository root:
 
 ```bash
-python3 Validation/TrackingValidation.py footage.mp4 \
+python3 Validation/TrackingValidation.py \
   --calib-file calib.json \
   --marker-ids 17 23 \
   --marker-size-m 0.05
@@ -41,10 +42,10 @@ substitute your video and calibration paths:
 docker compose exec ros mkdir -p /tmp/hetra-validation/Validation /tmp/hetra-validation/aruco_ros2
 docker compose cp Validation/. ros:/tmp/hetra-validation/Validation/
 docker compose cp aruco_ros2/. ros:/tmp/hetra-validation/aruco_ros2/
-docker compose cp footage.mp4 ros:/tmp/hetra-validation/footage.mp4
+docker compose cp footage.mp4 ros:/tmp/hetra-validation/Validation/footage.mp4
 docker compose cp calib.json ros:/tmp/hetra-validation/calib.json
 docker compose exec -w /tmp/hetra-validation ros /entrypoint.sh \
-  python3 Validation/TrackingValidation.py footage.mp4 \
+  python3 Validation/TrackingValidation.py \
   --calib-file calib.json --marker-ids 17 23 --marker-size-m 0.05
 ```
 
@@ -54,19 +55,22 @@ Copy the report back to the host after the run:
 docker compose cp ros:/tmp/hetra-validation/Validation/output/tracking_validation.json .
 ```
 
-## Configure the report
+## Configure the video and report
 
 The script reads [configs.yaml](configs.yaml) beside it by default.
 
 ```yaml
+video_file: footage.mp4
 output_file: output/tracking_validation.json
 ```
 
-This saves the report to `Validation/output/tracking_validation.json` and also
-prints the JSON to the terminal. Use `--config path/to/other.yaml` to select
-another config. Relative output paths resolve from the selected YAML file's
-directory. The script creates missing parent directories and replaces an
-existing report at the configured path.
+These paths read `Validation/footage.mp4` and save the report to
+`Validation/output/tracking_validation.json`. Relative paths resolve from the
+selected YAML file's directory. Use `--config path/to/other.yaml` to select
+another config, or pass a video path as the positional argument to override
+`video_file` for one run. The script also prints the report to the terminal,
+creates missing output directories, and replaces an existing report at the
+configured path.
 
 ## Interpret the report
 

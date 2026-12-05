@@ -1,2 +1,3 @@
 # Relative paths are resolved from this config file's directory.
+video_file: footage.mp4
 output_file: output/tracking_validation.json
