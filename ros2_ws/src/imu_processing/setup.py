@@ -14,6 +14,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     entry_points={
-        'console_scripts': ['imu_listener = imu_processing.imu_listener:main'],
+        'console_scripts': [
+            'imu_listener = imu_processing.imu_listener:main',
+            'imu_bias_corrector = imu_processing.imu_bias_corrector:main',
+        ],
     },
 )

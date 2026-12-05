@@ -22,4 +22,9 @@ def generate_launch_description():
             executable='imu_listener',
             output='screen',
         ),
+        Node(
+            package='imu_processing',
+            executable='imu_bias_corrector',
+            output='screen',
+        ),
     ])

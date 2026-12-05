@@ -57,4 +57,20 @@ docker compose exec ros /entrypoint.sh ros2 topic echo --once --qos-reliability 
 docker compose exec ros /entrypoint.sh ros2 topic hz /imu/data
 ```
 
+### Calibrate the gyroscope
+
+Set the IMU down and keep it still after the raw stream starts. From another terminal run:
+
+```sh
+docker compose exec ros /entrypoint.sh ros2 service call /imu/calibrate_gyro std_srvs/srv/Trigger '{}'
+```
+
+The correction node averages 50 gyro samples (about five seconds). When the launch log reports `Gyro bias set`, read the corrected stream:
+
+```sh
+docker compose exec ros /entrypoint.sh ros2 topic echo --once --qos-reliability best_effort /imu/data_corrected
+```
+
+`/imu/data` carries the raw measurements. The corrected topic subtracts the three gyro offsets and carries the original acceleration and sample timestamp. Repeat the calibration after restarting the launch or moving to a different sensor. If the node detects motion during calibration, set the IMU down and retry.
+
 Stop the launch before flashing again.
