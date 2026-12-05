@@ -1,0 +1,2 @@
+# Relative paths are resolved from this config file's directory.
+output_file: output/tracking_validation.json

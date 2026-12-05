@@ -1,4 +1,36 @@
-# ROS 2 RealSense ArUco detector
+# ROS 2 ArUco fiducial tracking
+
+This pipeline detects ArUco markers from a USB webcam or RealSense camera,
+estimates each marker's pose with solvePnP, and uses a map of fixed markers
+to estimate the camera's pose relative to the world frame.
+
+## Launch the tracking pipeline
+
+1. Start the [USB webcam driver](README_usb_cam.md#run) or the
+   [RealSense driver](#run). RealSense needs color images and matching metadata.
+2. Prepare a [calibration JSON](calib.example.json) for the camera stream and a
+   [marker-map YAML](config.example.yaml) with your fixed marker IDs and their
+   measured `T_world_marker` transforms. The files linked here contain example
+   values. The tracker also requires PyYAML (`python3-yaml` on Ubuntu).
+3. From the repository root in a sourced ROS 2 Humble terminal, run:
+
+   ```bash
+   ros2 launch ./aruco_ros2/fiducial_tracking.launch.py camera:=usb \
+     calib_file:=/path/to/calib.json config_file:=/path/to/config.yaml \
+     marker_size_m:=0.05
+   ```
+
+Use `camera:=realsense` and the color stream calibration for RealSense. Set
+`marker_size_m` to the measured marker side length in metres. If your driver
+uses a custom topic, pass `image_topic:=/your/image_raw` for USB or
+`camera_prefix:=/your/camera` for RealSense.
+
+Check the result with `ros2 topic echo /aruco/world_transforms`. The topic
+contains one timestamped `T_camera_world` estimate per visible mapped marker.
+Each matrix maps world points into the camera optical frame. See the
+[solvePnP and tracking guide](README_solvepnp.md) for the message format.
+
+## RealSense detector setup
 
 This project receives color images and frame metadata from a RealSense D435 in ROS 2 Humble, detects ArUco markers, and publishes the image timestamp, marker IDs, and four pixel-space corners for every detection.
 
@@ -9,7 +41,7 @@ This project receives color images and frame metadata from a RealSense D435 in R
 
 Both Python files must be in the **same directory**. Normally run **only** `aruco_ros_publisher.py`, which imports the subscriber class.
 
-## Requirements (all added in package.xml)
+## Requirements
 
 - ROS 2 Humble with `rclpy`, `sensor_msgs`, `std_msgs`, and `cv_bridge`
 - RealSense ROS driver and `realsense2_camera_msgs` package
@@ -20,56 +52,56 @@ A Docker GUI/X display is only needed when `show_preview` is enabled. Detection 
 
 ## Run
 
-1. In (ROS) terminal 1, launch the RealSense driver:
+In terminal 1 (launch RealSense, if your driver provides this launch file):
 
-    ```bash
-    cd ~/ros2_ws
-    ros2 launch marker_tracking realsense_camera.launch.py
-    ```
+```bash
+source /opt/ros/humble/setup.bash
+ros2 launch realsense2_camera rs_launch.py
+```
 
-    Check for the relevant topics in another terminal if needed:
+Check for the relevant topics:
 
-    ```bash
-    ros2 topic list
-    ```
+```bash
+ros2 topic list
+```
 
-    By default, the code expects:
+By default, the code expects:
 
-    - `/camera/camera/color/image_raw`
-    - `/camera/camera/color/metadata`
-    - `/camera/camera/depth/image_rect_raw` and `/camera/camera/depth/metadata` (optional; enabled by default)
+- `/camera/camera/color/image_raw`
+- `/camera/camera/color/metadata`
+- `/camera/camera/depth/image_rect_raw` and `/camera/camera/depth/metadata` (optional; enabled by default)
 
-2. In terminal 2, run the aruco publisher:
+In terminal 2, from the folder containing the two Python files:
 
-    ```bash
-    cd ~/ros2_ws
-    ros2 run marker_tracking aruco_publisher
-    ```
+```bash
+source /opt/ros/humble/setup.bash
+python3 aruco_ros_publisher.py
+```
 
-3. In terminal 3, echo to see the detections:
+In terminal 3, inspect the detections:
 
-    ```bash
-    cd ~/ros2_ws
-    ros2 topic echo /aruco/detections
-    ```
+```bash
+source /opt/ros/humble/setup.bash
+ros2 topic echo /aruco/detections
+```
 
-4. (Optional) To enable the OpenCV preview window (press `q` to exit):
+To enable the OpenCV preview window (press `q` to exit):
 
-    ```bash
-    python3 aruco_ros_publisher.py --ros-args -p show_preview:=true
-    ```
+```bash
+python3 aruco_ros_publisher.py --ros-args -p show_preview:=true
+```
 
-    To disable depth subscriptions when only using the color camera:
+To disable depth subscriptions when only using the color camera:
 
-    ```bash
-    python3 aruco_ros_publisher.py --ros-args -p subscribe_depth:=false
-    ```
+```bash
+python3 aruco_ros_publisher.py --ros-args -p subscribe_depth:=false
+```
 
-    If your camera is launched under a different prefix:
+If your camera is launched under a different prefix:
 
-    ```bash
-    python3 aruco_ros_publisher.py --ros-args -p camera_prefix:=/camera/camera
-    ```
+```bash
+python3 aruco_ros_publisher.py --ros-args -p camera_prefix:=/camera/camera
+```
 
 ## Published topic and message format
 
@@ -109,4 +141,8 @@ The marker dictionary is `DICT_6X6_250`. The detector also logs the mean interva
 
 ## Notes
 
-This publishes 2D marker corners, **not** the 3D marker pose. For `solvePnP`, additionally supply physical marker corner coordinates and matching camera intrinsics/distortion coefficients. The files are verified on a running RealSense D435.
+This detector publishes 2D marker corners. To turn them into timestamped 4x4
+camera-relative transforms with marker IDs, run the downstream
+[solvePnP publisher](README_solvepnp.md) with a calibration JSON and measured
+marker size. The detector files were syntax-checked, but have not been verified
+on a running D435 in this environment.

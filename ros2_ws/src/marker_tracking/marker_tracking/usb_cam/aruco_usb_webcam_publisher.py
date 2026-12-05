@@ -9,7 +9,7 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from std_msgs.msg import String
 
-from marker_tracking.usb_cam.usb_webcam_subscriber import WebcamSubscriber
+from usb_webcam_subscriber import WebcamSubscriber
 
 
 class UsbArucoPublisher(WebcamSubscriber):

@@ -9,7 +9,7 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from std_msgs.msg import String
 
-from marker_tracking.realsense.realsense_frame_subscriber import CameraSubscriber
+from realsense_frame_subscriber import CameraSubscriber
 
 
 class ArucoPublisher(CameraSubscriber):

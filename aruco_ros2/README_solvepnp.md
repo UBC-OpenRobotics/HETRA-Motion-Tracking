@@ -281,6 +281,23 @@ This maps world points into the camera optical frame. Invert it to express the
 camera pose in the world frame. The output carries one estimate per mapped
 marker, with an empty `markers` list for frames without a mapped pose.
 
+## Estimate the IMU pose in the world frame
+
+For a camera and IMU mounted rigidly together, copy
+[`imu_extrinsics.example.yaml`](imu_extrinsics.example.yaml) and fill in your
+measured `T_camera_imu`. This 4×4 rigid transform maps IMU coordinates into
+the camera optical frame. Its rotation describes the IMU axes in that frame,
+and its translation gives the IMU origin there in metres. If your calibration
+gives `T_imu_camera`, invert it before saving it.
+
+Pass `imu_extrinsics_file:=/absolute/path/to/imu_extrinsics.yaml` to the
+launch file, or `--ros-args -p imu_extrinsics_file:=/absolute/path/to/imu_extrinsics.yaml`
+when running the tracker directly. Each marker estimate on
+`/aruco/world_transforms` then includes
+`T_world_imu = inverse(T_camera_world) @ T_camera_imu` at the source image
+timestamp. The last column gives the IMU position in world coordinates. This
+estimate comes from the camera pose and the fixed mount calibration.
+
 ## Tests
 
 The tests need NumPy, OpenCV, PyYAML and pytest, but no ROS:

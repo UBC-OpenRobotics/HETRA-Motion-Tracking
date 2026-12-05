@@ -31,7 +31,7 @@ class CameraSubscriber(Node):
         self.pending_metadata = {'color': OrderedDict(), 'depth': OrderedDict()}
         self.latest_matched = {'color': None, 'depth': None}
         self.frame_counts = {'color': 0, 'depth': 0}
-        self.subs = [] # previously self.subscriptions[] -> ros2 node defines this as a read only attribute so we can't reassign
+        self.subs = []
 
         streams = ['color'] + (['depth'] if subscribe_depth else [])
         for stream in streams:

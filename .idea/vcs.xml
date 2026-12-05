@@ -2,5 +2,7 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/docker/HETRA-Motion-Tracking" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ros2_ws/src/realsense-ros" vcs="Git" />
   </component>
 </project>

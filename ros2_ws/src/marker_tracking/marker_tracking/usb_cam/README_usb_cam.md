@@ -99,4 +99,9 @@ The detector also logs mean inter-frame timestamp intervals every 100 intervals.
 - `cv_bridge` import error: install/source `ros-humble-cv-bridge` and use the compatible Python environment.
 - OpenCV GUI error: leave preview disabled.
 
-The scripts have been Python syntax-checked, but not tested on physical webcam hardware here.
+For timestamped 4x4 camera-relative transforms and marker IDs, run the downstream
+[solvePnP publisher](README_solvepnp.md) using the webcam's calibration JSON and
+measured marker size.
+
+The detector scripts have been Python syntax-checked, but not tested on physical
+webcam hardware here.

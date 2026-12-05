@@ -13,8 +13,7 @@ from std_msgs.msg import String
 from solvepnp_core import finite_array
 
 
-def load_marker_map(path):
-    """Read world-from-marker poses and return marker-from-world poses by ID."""
+def load_yaml(path):
     try:
         import yaml
     except ImportError as exc:
@@ -22,10 +21,33 @@ def load_marker_map(path):
 
     with Path(path).expanduser().open(encoding='utf-8') as config_file:
         try:
-            config = yaml.safe_load(config_file)
+            return yaml.safe_load(config_file)
         except yaml.YAMLError as exc:
-            raise ValueError(f'Invalid marker config {path}: {exc}') from exc
+            raise ValueError(f'Invalid YAML config {path}: {exc}') from exc
 
+
+def rigid_transform(value, name):
+    matrix = finite_array(value, (4, 4), name)
+    if not np.array_equal(matrix[3], [0, 0, 0, 1]):
+        raise ValueError(f'{name} last row must be [0, 0, 0, 1]')
+    rotation = matrix[:3, :3]
+    if (not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-6, rtol=0)
+            or not np.isclose(np.linalg.det(rotation), 1, atol=1e-6, rtol=0)):
+        raise ValueError(f'{name} must contain a proper rotation matrix')
+    return matrix
+
+
+def load_camera_imu(path):
+    """Load the transform that maps IMU coordinates to camera optical coordinates."""
+    config = load_yaml(path)
+    if not isinstance(config, dict) or 'T_camera_imu' not in config:
+        raise ValueError(f'IMU extrinsics config {path} must define T_camera_imu')
+    return rigid_transform(config['T_camera_imu'], 'T_camera_imu')
+
+
+def load_marker_map(path):
+    """Read world-from-marker poses and return marker-from-world poses by ID."""
+    config = load_yaml(path)
     markers = config.get('markers') if isinstance(config, dict) else None
     if not isinstance(markers, dict) or not markers:
         raise ValueError('marker config must contain a nonempty markers mapping')
@@ -37,21 +59,14 @@ def load_marker_map(path):
         if not isinstance(marker, dict) or 'T_world_marker' not in marker:
             raise ValueError(f'marker {marker_id} must define T_world_marker')
 
-        name = f'marker {marker_id} T_world_marker'
-        matrix = finite_array(marker['T_world_marker'], (4, 4), name)
-        if not np.array_equal(matrix[3], [0, 0, 0, 1]):
-            raise ValueError(f'{name} last row must be [0, 0, 0, 1]')
-        rotation = matrix[:3, :3]
-        if (not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-6, rtol=0)
-                or not np.isclose(np.linalg.det(rotation), 1, atol=1e-6, rtol=0)):
-            raise ValueError(f'{name} must contain a proper rotation matrix')
+        matrix = rigid_transform(marker['T_world_marker'], f'marker {marker_id} T_world_marker')
         marker_from_world[marker_id] = np.linalg.inv(matrix)
 
     return marker_from_world
 
 
-def estimate_world_transforms(frame, marker_from_world):
-    """Compose one camera-from-world estimate per observed mapped marker."""
+def estimate_world_transforms(frame, marker_from_world, camera_from_imu=None):
+    """Compose camera and optional IMU poses from each observed mapped marker."""
     markers = frame.get('markers') if isinstance(frame, dict) else None
     if not isinstance(markers, list):
         raise ValueError('transform frame must contain a markers list')
@@ -66,12 +81,16 @@ def estimate_world_transforms(frame, marker_from_world):
             raise ValueError('marker transform must contain a nonnegative integer ID')
         if marker_id not in marker_from_world:
             continue
-        camera_from_marker = finite_array(marker.get('T_camera_marker'), (4, 4), 'T_camera_marker')
-        estimates.append({
+        camera_from_marker = rigid_transform(marker.get('T_camera_marker'), 'T_camera_marker')
+        camera_from_world = camera_from_marker @ marker_from_world[marker_id]
+        estimate = {
             'id': marker_id,
             'ros_timestamp_ns': timestamp,
-            'T_camera_world': (camera_from_marker @ marker_from_world[marker_id]).tolist(),
-        })
+            'T_camera_world': camera_from_world.tolist(),
+        }
+        if camera_from_imu is not None:
+            estimate['T_world_imu'] = (np.linalg.inv(camera_from_world) @ camera_from_imu).tolist()
+        estimates.append(estimate)
     return {**frame, 'markers': estimates}
 
 
@@ -79,6 +98,7 @@ class FiducialTrackingPublisher(Node):
     def __init__(self):
         super().__init__('fiducial_tracking_publisher')
         self.declare_parameter('config_file', str(Path(__file__).with_name('config.yaml')))
+        self.declare_parameter('imu_extrinsics_file', '')
         self.declare_parameter('transforms_topic', '/aruco/transforms')
         self.declare_parameter('world_transforms_topic', '/aruco/world_transforms')
 
@@ -88,6 +108,8 @@ class FiducialTrackingPublisher(Node):
             raise ValueError('transforms_topic and world_transforms_topic must be different')
         config_path = self.get_parameter('config_file').value
         self.marker_from_world = load_marker_map(config_path)
+        extrinsics_path = self.get_parameter('imu_extrinsics_file').value
+        self.camera_from_imu = load_camera_imu(extrinsics_path) if extrinsics_path else None
         self.publisher = self.create_publisher(String, output_topic, 10)
         self.subscription = self.create_subscription(String, input_topic, self.on_transforms, 10)
         self.get_logger().info(
@@ -96,7 +118,8 @@ class FiducialTrackingPublisher(Node):
 
     def on_transforms(self, msg: String):
         try:
-            output = estimate_world_transforms(json.loads(msg.data), self.marker_from_world)
+            output = estimate_world_transforms(
+                json.loads(msg.data), self.marker_from_world, self.camera_from_imu)
             encoded = json.dumps(output, allow_nan=False)
         except (ValueError, TypeError, OverflowError) as exc:
             self.get_logger().warning(

@@ -30,6 +30,9 @@ def start_pipeline(context):
 
     calibration = config_path('calib_file')
     marker_map = config_path('config_file')
+    tracker_parameters = {'config_file': marker_map}
+    if argument('imu_extrinsics_file'):
+        tracker_parameters['imu_extrinsics_file'] = config_path('imu_extrinsics_file')
     marker_size = float(argument('marker_size_m'))
     if not math.isfinite(marker_size) or marker_size <= 0:
         raise ValueError('marker_size_m must be finite and positive')
@@ -44,7 +47,7 @@ def start_pipeline(context):
     return [
         detector,
         run_script('solvepnp_publisher.py', calib_file=calibration, marker_size_m=marker_size),
-        run_script('fiducial_tracking_publisher.py', config_file=marker_map),
+        run_script('fiducial_tracking_publisher.py', **tracker_parameters),
     ]
 
 
@@ -54,6 +57,8 @@ def generate_launch_description():
                               description='Camera driver already publishing frames'),
         DeclareLaunchArgument('calib_file', description='Camera calibration JSON'),
         DeclareLaunchArgument('config_file', description='Fixed marker map YAML'),
+        DeclareLaunchArgument('imu_extrinsics_file', default_value='',
+                              description='Optional YAML containing T_camera_imu'),
         DeclareLaunchArgument('marker_size_m', default_value='0.05',
                               description='Measured marker side length in metres'),
         DeclareLaunchArgument('image_topic', default_value='/image_raw',
