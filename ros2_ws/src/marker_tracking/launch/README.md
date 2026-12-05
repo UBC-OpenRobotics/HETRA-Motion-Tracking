@@ -13,7 +13,9 @@ to estimate the camera's pose relative to the world frame.
    measured `T_world_marker` transforms. The files linked here contain example
    values. The tracker also requires PyYAML (`python3-yaml` on Ubuntu).
 3. Edit [tracking.yaml](tracking.yaml) to select the camera and set the file
-   paths and measured marker side length. From this launch directory, run:
+   paths. Set `marker_size_m` to the measured black-square side length in
+   metres, excluding the white margin. The launch passes this size to SolvePnP
+   for all markers. From this launch directory, run:
 
    ```bash
    ros2 launch ./fiducial_tracking.launch.py
@@ -28,6 +30,10 @@ driver's namespace and camera name. Set `start_driver: false` if the driver
 is already running. To use a separate settings file, pass
 `settings_file:=/path/to/tracking.yaml`. Relative paths in that YAML resolve
 from the YAML's directory. Command-line arguments override YAML values.
+
+Set `max_reprojection_error_px` in [tracking.yaml](tracking.yaml) to control
+SolvePnP's RMS reprojection error limit per marker. The default is `3.0`
+pixels. A higher value accepts fits with larger pixel errors.
 
 Check the result with `ros2 topic echo /aruco/world_transforms`. The topic
 contains one timestamped `T_camera_world` estimate per visible mapped marker.

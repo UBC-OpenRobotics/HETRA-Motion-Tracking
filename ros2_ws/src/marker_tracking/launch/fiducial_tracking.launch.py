@@ -18,7 +18,8 @@ DEFAULTS = {
     'camera': 'realsense',
     'calib_file': './calib.example.json',
     'config_file': './config.example.yaml',
-    'marker_size_m': 0.05,
+    'marker_size_m': None,
+    'max_reprojection_error_px': 3.0,
     'start_driver': True,
     'camera_prefix': '/camera/camera',
     'camera_serial_no': '',
@@ -40,6 +41,16 @@ def start_pipeline(context):
     def setting(name):
         return argument(name) or settings.get(name, DEFAULTS[name])
 
+    def positive_float(name):
+        value = setting(name)
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{name} must be a finite, positive number') from exc
+        if isinstance(value, bool) or not math.isfinite(number) or number <= 0:
+            raise ValueError(f'{name} must be a finite, positive number')
+        return number
+
     def config_path(name):
         base_dir = Path.cwd() if argument(name) else settings_path.parent
         path = (base_dir / Path(setting(name)).expanduser()).resolve()
@@ -55,9 +66,10 @@ def start_pipeline(context):
 
     calibration = config_path('calib_file')
     marker_map = config_path('config_file')
-    marker_size = float(setting('marker_size_m'))
-    if not math.isfinite(marker_size) or marker_size <= 0:
-        raise ValueError('marker_size_m must be finite and positive')
+    if setting('marker_size_m') is None:
+        raise ValueError(f'Set marker_size_m in {settings_path} or pass marker_size_m:=<metres>')
+    marker_size = positive_float('marker_size_m')
+    max_reprojection_error = positive_float('max_reprojection_error_px')
     camera = setting('camera')
     if camera not in ('usb', 'realsense'):
         raise ValueError('camera must be usb or realsense')
@@ -94,7 +106,10 @@ def start_pipeline(context):
 
     return actions + [
         detector,
-        run_script('solvepnp_publisher.py', calib_file=calibration, marker_size_m=marker_size),
+        run_script(
+            'solvepnp_publisher.py', calib_file=calibration, marker_size_m=marker_size,
+            max_reprojection_error_px=max_reprojection_error,
+        ),
         run_script('fiducial_tracking_publisher.py', config_file=marker_map),
     ]
 
