@@ -32,6 +32,15 @@ script defaults to `DICT_6X6_250` and a maximum reprojection error of
 `3.0` pixels. Use `--dictionary` and `--max-reprojection-error-px` to
 override those settings.
 
+### Run from Windows
+
+Start Docker Desktop and double-click `RunTrackingValidation.bat` in this
+directory. PowerShell prompts for the calibration JSON, the two marker IDs,
+and the marker size in metres. The launcher runs Tracking Validation in a
+temporary ROS 2 Compose container. Place the video inside the repository and
+use paths in `configs.yaml` relative to that file so the container can read the
+video and save the report directly to the host.
+
 ### Run in Docker
 
 With the repository's `ros` Compose service running, copy the scripts and
@@ -83,17 +92,31 @@ moves.
 | JSON field | Meaning |
 | --- | --- |
 | `marker1_id`, `marker2_id` | Marker IDs in the order supplied to `--marker-ids`. |
-| `reference_T_marker2_marker1` | The 4×4 relative transform from the first frame with both solved poses. |
+| `reference_T_marker2_marker1` | Elementwise mean of the 4×4 relative transforms across all frames with both solved poses. |
+| `normal_model` | Per-component normal fits for the nine rotation matrix entries and three translation components, each reported as `mean` and `stddev` arrays. |
+| `translation_magnitude` | Mean, population standard deviation, and RMS in metres of the per-frame marker separation `sqrt(x² + y² + z²)`. |
 | `frames_processed`, `frames_with_both_poses` | Decoded frames and frames that yielded both poses. |
 | `video_span_s` | Time between the first and last decoded frames. |
 | `integrated_time_s` | Total time across adjacent frames that both yielded both poses. |
 | `matrix_rms_time_integral` | Integral of the elementwise RMS deviation of the 4×4 relative matrix from the reference. |
+| `rotation_matrix_rms_time_integral` | Integral of the RMS deviation across the nine rotation matrix entries, in seconds. |
+| `translation_vector_rms_time_integral` | Integral of the RMS deviation across the three translation vector components, in metre-seconds. |
 
 The script uses trapezoidal integration over video timestamps, with the
 video's frame rate as a fallback. A frame missing either pose breaks the
 integration interval. If no two adjacent frames have both poses, the script
-writes a report with a `null` integral and exits with status 1.
+writes a report with `null` for all three integrals and exits with status 1.
 
-Lower scores indicate less accumulated deviation from the reference. The
-score depends on the integrated duration and combines rotation-matrix entries
-with translations in metres. Check `integrated_time_s` when comparing runs.
+Each valid frame contributes equally to the reference and normal fit. The fit
+uses the population standard deviation. A zero standard deviation means the
+component did not vary. The mean rotation block is an entrywise average and
+can fall outside the set of rigid rotations. The model describes the spread
+of individual entries.
+
+Translation magnitude statistics use each frame's original relative
+translation vector. The standard deviation measures how much marker separation
+varies, and the RMS includes the separation itself.
+
+Lower scores indicate less accumulated deviation from the mean. The
+full-matrix score combines rotation matrix entries and translations in metres.
+Check `integrated_time_s` when comparing runs.

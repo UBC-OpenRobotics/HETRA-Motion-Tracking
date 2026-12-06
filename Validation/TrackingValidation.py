@@ -7,10 +7,11 @@ From the repository root in a sourced ROS 2 environment, run:
 
 Use intrinsics for the decoded video and the black-square side length shared by
 both markers. The report includes marker 1's pose in marker 2's frame and the
-integral of elementwise matrix RMS deviation from the first valid relative pose.
-That RMS uses rotation matrix entries and translations in metres. Integration
-uses video timestamps with an FPS fallback, and skips intervals that touch a
-frame missing either pose.
+integral of elementwise matrix RMS deviation from the mean relative pose.
+The rotation block and translation vector have separate RMS integrals and
+per-component normal models fitted across all valid poses.
+Integration uses video timestamps with an FPS fallback, and skips intervals
+that touch a frame missing either pose.
 
 The video_file and output_file paths are specified in configs.yaml.
 Use --config to select another YAML file. Reading the config requires PyYAML.
@@ -33,44 +34,74 @@ class RelativePoseStability:
 
     def __init__(self, marker_ids):
         self.marker1, self.marker2 = marker_ids
-        self.reference = None
-        self.previous = None
-        self.valid_frames = 0
-        self.integrated_time_s = 0.0
-        self.rms_integral = 0.0
+        self.transforms = []
+        self.intervals_s = []
+        self.previous_stamp_ns = None
 
     def add(self, result):
         poses = {marker['id']: marker['T_camera_marker'] for marker in result['markers']}
         if self.marker1 not in poses or self.marker2 not in poses:
-            self.previous = None
+            self.previous_stamp_ns = None
             return
 
         # T_A_B maps B coordinates into A. The middle camera frames cancel.
-        relative = np.linalg.inv(poses[self.marker2]) @ poses[self.marker1]
-        if self.reference is None:
-            self.reference = relative
-        rms = float(np.sqrt(np.mean((relative - self.reference) ** 2)))
+        self.transforms.append(np.linalg.inv(poses[self.marker2]) @ poses[self.marker1])
         stamp_ns = result['ros_timestamp_ns']
-        if self.previous is not None:
-            previous_stamp_ns, previous_rms = self.previous
-            dt = (stamp_ns - previous_stamp_ns) / 1e9
-            self.rms_integral += 0.5 * (previous_rms + rms) * dt
-            self.integrated_time_s += dt
-        self.previous = (stamp_ns, rms)
-        self.valid_frames += 1
+        interval_s = 0.0
+        if self.previous_stamp_ns is not None:
+            interval_s = (stamp_ns - self.previous_stamp_ns) / 1e9
+        self.intervals_s.append(interval_s)
+        self.previous_stamp_ns = stamp_ns
 
     def report(self, frame_count, video_span_s):
+        integrated_time_s = sum(self.intervals_s)
+        reference = normal_model = translation_magnitude = None
+        matrix_rms = rotation_rms = translation_rms = None
+        if self.transforms:
+            transforms = np.asarray(self.transforms)
+            mean = transforms.mean(axis=0)
+            reference = mean.tolist()
+            squared_error = (transforms - mean) ** 2
+            stddev = np.sqrt(squared_error.mean(axis=0))
+            normal_model = {
+                'rotation_matrix': {
+                    'mean': mean[:3, :3].tolist(),
+                    'stddev': stddev[:3, :3].tolist(),
+                },
+                'translation_vector': {
+                    'mean': mean[:3, 3].tolist(),
+                    'stddev': stddev[:3, 3].tolist(),
+                },
+            }
+            magnitudes = np.linalg.norm(transforms[:, :3, 3], axis=1)
+            translation_magnitude = {
+                'mean_m': float(magnitudes.mean()),
+                'stddev_m': float(magnitudes.std()),
+                'rms_m': float(np.sqrt(np.mean(magnitudes ** 2))),
+            }
+            if integrated_time_s:
+                rms = np.sqrt(np.column_stack([
+                    squared_error.mean(axis=(1, 2)),
+                    squared_error[:, :3, :3].mean(axis=(1, 2)),
+                    squared_error[:, :3, 3].mean(axis=1),
+                ]))
+                intervals_s = np.asarray(self.intervals_s[1:])
+                integrals = intervals_s @ (0.5 * (rms[:-1] + rms[1:]))
+                matrix_rms, rotation_rms, translation_rms = integrals.tolist()
+
         return {
             'marker1_id': self.marker1,
             'marker2_id': self.marker2,
-            'reference_T_marker2_marker1': (
-                self.reference.tolist() if self.reference is not None else None
-            ),
+            'reference_T_marker2_marker1': reference,
+            'normal_model': normal_model,
+            'translation_magnitude': translation_magnitude,
             'frames_processed': frame_count,
-            'frames_with_both_poses': self.valid_frames,
+            'frames_with_both_poses': len(self.transforms),
             'video_span_s': video_span_s,
-            'integrated_time_s': self.integrated_time_s,
-            'matrix_rms_time_integral': self.rms_integral if self.integrated_time_s else None,
+            'integrated_time_s': integrated_time_s,
+            'matrix_rms_time_integral': matrix_rms,
+            'rotation_matrix_rms_time_integral': rotation_rms,
+            'translation_vector_rms_time_integral': translation_rms,
         }
 
 
